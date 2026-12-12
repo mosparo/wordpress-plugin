@@ -140,19 +140,20 @@ class FrontendHelper
 
     public function getScript(Connection $connection, $instanceId, $options = [], $field = null, $moduleKey = null)
     {
-        $this->registerResources($connection);
-
         $options = $this->getFrontendOptions($options, $connection);
         $additionalCode = $this->prepareAdditionalJavaScriptCode($instanceId, $field, $moduleKey);
 
         return sprintf('
             if (typeof mosparoInstances === "undefined") {
                 var mosparoInstances = [];
+                var mosparoInitialized = false;
             }
             
             (function () {
                 let scriptEl = null;
-                if (typeof mosparo === "undefined") {
+                if (!mosparoInitialized && typeof mosparo === "undefined") {
+                    mosparoInitialized = true;
+                    
                     scriptEl = document.createElement("script");
                     scriptEl.setAttribute("src", "%s");
                     document.body.appendChild(scriptEl);
@@ -195,12 +196,14 @@ class FrontendHelper
                 
                 if (scriptEl !== null) {
                     scriptEl.addEventListener("load", function () {
-                        initializeMosparo();
+                        document.dispatchEvent(new CustomEvent("mosparo_integration_initialize_fields"));
                     });
-                } else if (document.readyState !== "loading") {
-                    initializeMosparo();
-                } else {
-                    document.addEventListener("DOMContentLoaded", initializeMosparo);
+                } else if (typeof mosparo !== "undefined") {
+                    if (document.readyState !== "loading") {
+                        initializeMosparo();
+                    } else {
+                        document.addEventListener("DOMContentLoaded", initializeMosparo);
+                    }
                 }
                 document.addEventListener("mosparo_integration_initialize_fields", initializeMosparo);
                 
